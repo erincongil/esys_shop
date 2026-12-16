@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {
@@ -12,33 +13,68 @@ enum Role {
   ADMIN
 }
 
-enum OrderStatus {
-  PENDING
-  PAID
-  SHIPPED
-  DELIVERED
-  CANCELLED
+enum EstadoFactura {
+  PENDIENTE
+  EMITIDA
+  PAGADA
+  ANULADA
 }
 
+enum CanalVenta {
+  WEB
+  TIENDA
+}
+
+enum EstadoVenta {
+  PENDIENTE
+  COMPLETADA
+  ENVIADA
+  ENTREGADA
+  CANCELADA
+}
+
+enum MetodoPago {
+  EFECTIVO
+  TARJETA
+  TRANSFERENCIA
+  PAGO_MOVIL
+  ZELLE
+  OTRO
+}
+
+enum EstadoPago {
+  PENDIENTE
+  CONFIRMADO
+  RECHAZADO
+  REEMBOLSADO
+}
+
+// Tabla `usuario` (nombre de modelo `User` por compatibilidad con @auth/prisma-adapter)
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String    @unique
-  emailVerified DateTime?
-  image         String?
-  role          Role      @default(USER)
+  id            String        @id @default(cuid())
+  name          String?       @map("nombre")
+  email         String        @unique
+  emailVerified DateTime?     @map("email_verificado")
+  image         String?       @map("imagen")
+  role          Role          @default(USER) @map("rol")
+  activo        Boolean       @default(true)
   accounts      Account[]
   sessions      Session[]
-  orders        Order[]
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  cliente       Cliente?
+  facturas      Factura[]
+  ventas        Venta[]
+  menusUsuario  MenuUsuario[]
+  createdAt     DateTime      @default(now()) @map("creado_en")
+  updatedAt     DateTime      @updatedAt @map("actualizado_en")
+
+  @@map("usuario")
 }
 
 model Account {
-  userId            String
+  userId            String  @map("usuario_id")
   type              String
   provider          String
-  providerAccountId String
+  providerAccountId String  @map("provider_account_id")
   refresh_token     String?
   access_token      String?
   expires_at        Int?
@@ -47,22 +83,25 @@ model Account {
   id_token          String?
   session_state     String?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @map("creado_en")
+  updatedAt DateTime @updatedAt @map("actualizado_en")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([provider, providerAccountId])
+  @@map("cuenta_auth")
 }
 
 model Session {
-  sessionToken String   @unique
-  userId       String
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("usuario_id")
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now()) @map("creado_en")
+  updatedAt DateTime @updatedAt @map("actualizado_en")
+
+  @@map("sesion_auth")
 }
 
 model VerificationToken {
@@ -71,63 +110,181 @@ model VerificationToken {
   expires    DateTime
 
   @@id([identifier, token])
+  @@map("token_verificacion")
 }
 
-model Product {
-  id          String         @id @default(cuid())
-  name        String
-  slug        String         @unique
-  description String
-  price       Decimal        @db.Decimal(10, 2)
-  stock       Int            @default(0)
-  category    String?
-  sizes       String[]       @default([])
-  active      Boolean        @default(true)
-  images      ProductImage[]
-  orderItems  OrderItem[]
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+model Cliente {
+  id        String    @id @default(cuid())
+  usuarioId String?   @unique @map("usuario_id")
+  usuario   User?     @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  nombre    String
+  apellido  String?
+  documento String?   @unique
+  email     String?
+  telefono  String?
+  direccion String?
+  ciudad    String?
+  activo    Boolean   @default(true)
+  facturas  Factura[]
+  ventas    Venta[]
+  createdAt DateTime  @default(now()) @map("creado_en")
+  updatedAt DateTime  @updatedAt @map("actualizado_en")
 
-  @@index([active, category])
+  @@map("cliente")
 }
 
-model ProductImage {
-  id        String   @id @default(cuid())
-  url       String
-  publicId  String
-  alt       String?
-  isPrimary Boolean  @default(false)
-  productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+model Producto {
+  id              String           @id @default(cuid())
+  sku             String?          @unique
+  nombre          String
+  slug            String           @unique
+  descripcion     String?
+  categoria       String?
+  tallas          String[]         @default([])
+  color           String?
+  precio          Decimal          @db.Decimal(10, 2)
+  costo           Decimal?         @db.Decimal(10, 2)
+  stock           Int              @default(0)
+  imagenUrl       String?          @map("imagen_url")
+  imagenPublicId  String?          @map("imagen_public_id")
+  activo          Boolean          @default(true)
+  imagenes        ProductoImagen[]
+  detallesFactura DetalleFactura[]
+  createdAt       DateTime         @default(now()) @map("creado_en")
+  updatedAt       DateTime         @updatedAt @map("actualizado_en")
 
-  @@index([productId])
+  @@index([activo, categoria])
+  @@map("producto")
 }
 
-model Order {
-  id              String      @id @default(cuid())
-  userId          String
-  user            User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  status          OrderStatus @default(PENDING)
-  total           Decimal     @db.Decimal(10, 2)
-  shippingAddress String?
-  items           OrderItem[]
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+model ProductoImagen {
+  id         String   @id @default(cuid())
+  productoId String   @map("producto_id")
+  producto   Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  url        String
+  publicId   String   @map("public_id")
+  alt        String?
+  esPrincipal Boolean @default(false) @map("es_principal")
+  createdAt  DateTime @default(now()) @map("creado_en")
 
-  @@index([userId])
+  @@index([productoId])
+  @@map("producto_imagen")
 }
 
-model OrderItem {
-  id        String  @id @default(cuid())
-  orderId   String
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
-  quantity  Int
-  price     Decimal @db.Decimal(10, 2)
-  size      String?
+model Factura {
+  id            String           @id @default(cuid())
+  numeroFactura String           @unique @map("numero_factura")
+  clienteId     String           @map("cliente_id")
+  cliente       Cliente          @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  usuarioId     String?          @map("usuario_id")
+  usuario       User?            @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  fechaEmision  DateTime         @default(now()) @map("fecha_emision")
+  subtotal      Decimal          @db.Decimal(10, 2)
+  impuesto      Decimal          @default(0) @db.Decimal(10, 2)
+  descuento     Decimal          @default(0) @db.Decimal(10, 2)
+  total         Decimal          @db.Decimal(10, 2)
+  estado        EstadoFactura    @default(PENDIENTE)
+  observaciones String?
+  detalles      DetalleFactura[]
+  venta         Venta?
+  pagos         Pago[]
+  createdAt     DateTime         @default(now()) @map("creado_en")
+  updatedAt     DateTime         @updatedAt @map("actualizado_en")
 
-  @@index([orderId])
-  @@index([productId])
+  @@index([clienteId])
+  @@index([usuarioId])
+  @@map("factura")
+}
+
+model DetalleFactura {
+  id             String   @id @default(cuid())
+  facturaId      String   @map("factura_id")
+  factura        Factura  @relation(fields: [facturaId], references: [id], onDelete: Cascade)
+  productoId     String   @map("producto_id")
+  producto       Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  cantidad       Int
+  talla          String?
+  precioUnitario Decimal  @db.Decimal(10, 2) @map("precio_unitario")
+  descuento      Decimal  @default(0) @db.Decimal(10, 2)
+  subtotal       Decimal  @db.Decimal(10, 2)
+
+  @@index([facturaId])
+  @@index([productoId])
+  @@map("detalle_factura")
+}
+
+model Venta {
+  id             String      @id @default(cuid())
+  codigo         String      @unique
+  clienteId      String      @map("cliente_id")
+  cliente        Cliente     @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  usuarioId      String?     @map("usuario_id")
+  usuario        User?       @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  facturaId      String?     @unique @map("factura_id")
+  factura        Factura?    @relation(fields: [facturaId], references: [id], onDelete: SetNull)
+  fechaVenta     DateTime    @default(now()) @map("fecha_venta")
+  canal          CanalVenta  @default(WEB)
+  estado         EstadoVenta @default(PENDIENTE)
+  total          Decimal     @db.Decimal(10, 2)
+  direccionEnvio String?     @map("direccion_envio")
+  pagos          Pago[]
+  createdAt      DateTime    @default(now()) @map("creado_en")
+  updatedAt      DateTime    @updatedAt @map("actualizado_en")
+
+  @@index([clienteId])
+  @@index([usuarioId])
+  @@map("venta")
+}
+
+model Pago {
+  id         String     @id @default(cuid())
+  ventaId    String?    @map("venta_id")
+  venta      Venta?     @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+  facturaId  String?    @map("factura_id")
+  factura    Factura?   @relation(fields: [facturaId], references: [id], onDelete: SetNull)
+  monto      Decimal    @db.Decimal(10, 2)
+  metodo     MetodoPago @map("metodo_pago")
+  estado     EstadoPago @default(PENDIENTE)
+  referencia String?
+  fechaPago  DateTime   @default(now()) @map("fecha_pago")
+  notas      String?
+  createdAt  DateTime   @default(now()) @map("creado_en")
+
+  @@index([ventaId])
+  @@index([facturaId])
+  @@map("pago")
+}
+
+model Menu {
+  id        String        @id @default(cuid())
+  nombre    String
+  ruta      String        @unique
+  icono     String?
+  orden     Int           @default(0)
+  padreId   String?       @map("padre_id")
+  padre     Menu?         @relation("MenuJerarquia", fields: [padreId], references: [id], onDelete: SetNull)
+  submenus  Menu[]        @relation("MenuJerarquia")
+  activo    Boolean       @default(true)
+  usuarios  MenuUsuario[]
+  createdAt DateTime      @default(now()) @map("creado_en")
+  updatedAt DateTime      @updatedAt @map("actualizado_en")
+
+  @@index([padreId])
+  @@map("menu")
+}
+
+model MenuUsuario {
+  id            String   @id @default(cuid())
+  usuarioId     String   @map("usuario_id")
+  usuario       User     @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  menuId        String   @map("menu_id")
+  menu          Menu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  puedeVer      Boolean  @default(true) @map("puede_ver")
+  puedeCrear    Boolean  @default(false) @map("puede_crear")
+  puedeEditar   Boolean  @default(false) @map("puede_editar")
+  puedeEliminar Boolean  @default(false) @map("puede_eliminar")
+  createdAt     DateTime @default(now()) @map("creado_en")
+
+  @@unique([usuarioId, menuId])
+  @@map("menu_usuario")
 }

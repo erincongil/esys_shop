@@ -1,7 +1,9 @@
 import Image from "next/image";
-import { auth, signIn, signOut } from "@/auth";
+import Link from "next/link";
+import { signIn, signOut } from "@/auth";
+import { getSessionUser } from "@/lib/auth-guard";
 
-function GoogleIcon() {
+export function GoogleIcon() {
   return (
     <svg
       aria-hidden="true"
@@ -30,51 +32,71 @@ function GoogleIcon() {
 
 export async function AuthControls({
   variant = "header",
+  redirectTo = "/catalogo",
+  showCatalogLink = true,
 }: {
   variant?: "header" | "hero";
+  redirectTo?: string;
+  showCatalogLink?: boolean;
 }) {
-  const session = await auth();
+  const user = await getSessionUser();
 
-  if (session?.user) {
+  if (user) {
     return (
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2.5 rounded-full border border-stone-200 bg-white px-3 py-1.5 shadow-xs">
-          {session.user.image ? (
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2.5 rounded-full border border-[#e8c8e8] bg-white/90 px-3 py-1.5 shadow-xs">
+          {user.image ? (
             <Image
-              src={session.user.image}
-              alt={session.user.name ?? "Usuario"}
+              src={user.image}
+              alt={user.name ?? "Usuario"}
               width={24}
               height={24}
-              className="h-6 w-6 rounded-full object-cover"
+              className="h-6 w-6 rounded-full object-cover ring-1 ring-[#e8b8e0]"
             />
           ) : (
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-stone-900 text-xs font-medium text-white">
-              {(session.user.name ?? session.user.email ?? "U")
-                .charAt(0)
-                .toUpperCase()}
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#d050c8] text-xs font-medium text-white">
+              {(user.name ?? user.email ?? "U").charAt(0).toUpperCase()}
             </span>
           )}
           <div className="flex items-center gap-2 text-xs">
-            <span className="max-w-32 truncate font-medium text-stone-900">
-              {session.user.name ?? session.user.email}
+            <span className="max-w-32 truncate font-medium text-[#321d33]">
+              {user.name ?? user.email}
             </span>
-            {session.user.role === "ADMIN" && (
-              <span className="rounded-full bg-stone-900 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white uppercase">
+            {user.role === "ADMIN" && (
+              <span className="rounded-full bg-[#f8e8f8] px-2 py-0.5 text-[10px] font-semibold tracking-wider text-[#8f2d89] uppercase ring-1 ring-[#e090d8]/60">
                 Admin
               </span>
             )}
           </div>
         </div>
 
+        {showCatalogLink && (
+          <Link
+            href="/catalogo"
+            className="rounded-full bg-[#d050c8] px-4 py-2 text-xs font-medium text-white shadow-xs transition-colors hover:bg-[#b83eb1]"
+          >
+            Ir al catálogo
+          </Link>
+        )}
+
+        {user.role === "ADMIN" && (
+          <Link
+            href="/admin/productos"
+            className="rounded-full border border-[#e090d8] bg-[#fdf8fd] px-3.5 py-2 text-xs font-medium text-[#8f2d89] transition-colors hover:bg-[#f8e8f8]"
+          >
+            Panel Admin
+          </Link>
+        )}
+
         <form
           action={async () => {
             "use server";
-            await signOut();
+            await signOut({ redirectTo: "/" });
           }}
         >
           <button
             type="submit"
-            className="cursor-pointer rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-700 transition-colors hover:border-stone-900 hover:text-stone-950"
+            className="cursor-pointer rounded-full border border-[#e8c8e8] bg-white px-3.5 py-2 text-xs font-medium text-[#6e5270] transition-colors hover:border-[#d050c8] hover:text-[#321d33]"
           >
             Cerrar sesión
           </button>
@@ -87,15 +109,15 @@ export async function AuthControls({
     <form
       action={async () => {
         "use server";
-        await signIn("google");
+        await signIn("google", { redirectTo });
       }}
     >
       <button
         type="submit"
         className={
           variant === "hero"
-            ? "inline-flex cursor-pointer items-center justify-center gap-3 rounded-full bg-stone-950 px-7 py-3.5 text-sm font-medium text-white shadow-sm transition-all hover:bg-stone-800"
-            : "inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-full border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-900 shadow-xs transition-colors hover:border-stone-900 hover:bg-stone-50"
+            ? "inline-flex cursor-pointer items-center justify-center gap-3 rounded-full bg-[#d050c8] px-7 py-3.5 text-sm font-medium text-white shadow-sm shadow-[#d050c8]/25 transition-all hover:bg-[#b83eb1]"
+            : "inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-full border border-[#e8c8e8] bg-white/95 px-4 py-2 text-xs font-medium text-[#321d33] shadow-xs transition-colors hover:border-[#d050c8] hover:bg-[#fdf8fd]"
         }
       >
         <GoogleIcon />

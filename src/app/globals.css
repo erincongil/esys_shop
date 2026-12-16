@@ -1,26 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fdf9fd;
+  --foreground: #321d33;
+  --orchid-50: #fdf8fd;
+  --orchid-100: #f8e8f8;
+  --orchid-200: #f0d0e8;
+  --orchid-300: #e8b8e0;
+  --orchid-400: #e090d8;
+  --orchid-500: #d050c8;
+  --orchid-600: #b83eb1;
+  --orchid-700: #8f2d89;
+  --plum-muted: #6e5270;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-orchid-50: var(--orchid-50);
+  --color-orchid-100: var(--orchid-100);
+  --color-orchid-200: var(--orchid-200);
+  --color-orchid-300: var(--orchid-300);
+  --color-orchid-400: var(--orchid-400);
+  --color-orchid-500: var(--orchid-500);
+  --color-orchid-600: var(--orchid-600);
+  --color-orchid-700: var(--orchid-700);
+  --color-plum-muted: var(--plum-muted);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
